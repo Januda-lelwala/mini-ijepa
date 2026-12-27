@@ -11,18 +11,57 @@ learning-sized implementation of the idea in
 
 ## Results
 
-CIFAR-10, all 50,000 training images, 50 epochs, default settings (2.7M-parameter
-encoder). Accuracy is on the 10,000 test images with the encoder frozen.
+CIFAR-10, all 50,000 training images, default settings (2.7M-parameter encoder).
+Accuracy is on the 10,000 test images with the encoder frozen. Labels are used
+only to fit the two simple classifiers, never to train the encoder.
 
-| Encoder | k-NN | Linear probe |
+| Encoder | k-NN | Linear probe | Time on a Modal L4 |
+|---|---|---|---|
+| Untrained | 30.5% | 39.8% | |
+| Trained, 50 epochs | 61.1% | 63.9% | about 9 min |
+| Trained, 200 epochs | **69.7%** | **73.0%** | about 30 min |
+
+Always guessing one class scores 10%. Times include evaluation. By Modal's prices
+in December 2026, the runs cost an estimated $0.17 and $0.58.
+
+Linear probe accuracy per class:
+
+| Class | 50 epochs | 200 epochs |
 |---|---|---|
-| Untrained | 30.5% | 39.8% |
-| Trained | **61.1%** | **63.9%** |
+| airplane | 65.8% | 77.3% |
+| automobile | 74.1% | 84.3% |
+| bird | 53.1% | 59.8% |
+| cat | 43.8% | 51.3% |
+| deer | 59.5% | 68.7% |
+| dog | 54.5% | 61.9% |
+| frog | 75.5% | 83.2% |
+| horse | 68.4% | 75.7% |
+| ship | 75.6% | 85.0% |
+| truck | 69.0% | 82.5% |
 
-These are from a single run with one seed. The k-NN curve below was monitored on
-the test set, but nothing was selected with it.
+Each result is a single run with one seed. The k-NN curves were monitored on the
+test set, but nothing was selected with them.
 
-![Training curves](assets/curves.png)
+200 epochs:
+
+![Training curves, 200 epochs](assets/curves-200-epochs.png)
+
+50 epochs:
+
+![Training curves, 50 epochs](assets/curves-50-epochs.png)
+
+The loss falls, rises, then levels off. That is not a failure: the target encoder
+changes during training, so the loss alone does not show quality. Watch the
+accuracy, and the embedding spread, which would approach 0 if the model collapsed.
+
+## How it works
+
+1. A 32x32 image is cut into 64 patches of 4x4 pixels.
+2. Four hidden blocks are chosen, each about 15-20% of the image.
+3. The context encoder sees only patches outside those blocks.
+4. The predictor guesses the embeddings of the hidden blocks.
+5. The target encoder sees the whole image and supplies the true embeddings. It is
+   a slow moving average of the context encoder, which helps prevent collapse.
 
 ## Run locally
 
@@ -44,7 +83,15 @@ Modal bills your account for GPU time.
 ```bash
 pip install modal && modal setup
 modal run modal_app.py --name quick --epochs 2 --limit 2000
-modal run --detach modal_app.py --name full
+modal run --detach modal_app.py --name full                    # 50 epochs
+modal run --detach modal_app.py --name full200 --epochs 200
+```
+
+Checkpoints stay on a Modal volume named `jepa`; plots are copied to
+`modal_runs/<name>/`. Download a checkpoint with:
+
+```bash
+modal volume get jepa runs/full200/checkpoint.pt .
 ```
 
 ## Your own images
@@ -54,6 +101,13 @@ for training.
 
 ```bash
 python train.py --data path/to/images --img-size 64 --patch 8 --name mine
+```
+
+On Modal, upload the folder once and then name it:
+
+```bash
+modal volume put jepa path/to/images /images/my_images
+modal run --detach modal_app.py --name mine --images my_images --extra="--img-size 64 --patch 8"
 ```
 
 ## Files
