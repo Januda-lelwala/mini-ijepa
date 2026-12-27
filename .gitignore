@@ -1,0 +1,9 @@
+.venv/
+.tools/
+__pycache__/
+datasets/
+runs/
+modal_runs/
+*.pt
+.env
+.claude/
