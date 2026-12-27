@@ -68,7 +68,8 @@ def plot(rows, path):
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--data", default="cifar10", help="'cifar10' or an image folder")
+    p.add_argument("--data", default="cifar10",
+                   help="'cifar10', 'imagenette' or an image folder")
     p.add_argument("--limit", type=int, default=0, help="use only N training images")
     p.add_argument("--name", default="default", help="results go to runs/<name>")
     p.add_argument("--resume", action="store_true",

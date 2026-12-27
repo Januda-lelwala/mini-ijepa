@@ -2,6 +2,8 @@
 
     modal run modal_app.py --name quick --epochs 2 --limit 2000   # check it works
     modal run --detach modal_app.py --name full                   # full CIFAR-10
+    modal run --detach modal_app.py --name nette --data imagenette --epochs 100 \\
+        --extra="--img-size 96 --patch 12"
 
 Your own images: upload them once, then name the folder.
     modal volume put jepa ~/my_images /images/my_images
@@ -42,9 +44,12 @@ image = (
 
 @app.function(image=image, gpu="L4", cpu=CPUS, memory=8192,
               timeout=6 * 60 * 60, volumes={str(VOL): volume})
-def run(name, epochs, limit, images, resume, extra):
+def run(name, epochs, limit, data, images, resume, extra):
     env = {**os.environ, "JEPA_DATASETS": str(VOL / "datasets")}
-    source = "cifar10"
+    source = data
+    if data == "imagenette":
+        # Many small files: unpack to the local disk on each run (about 100 MB).
+        env["JEPA_DATASETS"] = "/tmp/datasets"
     if images:
         # Many small files read slowly from a volume, so use the local disk.
         source = str(LOCAL_IMAGES / images)
@@ -69,8 +74,8 @@ def run(name, epochs, limit, images, resume, extra):
 
 @app.local_entrypoint()
 def main(name: str = "default", epochs: int = 50, limit: int = 0,
-         images: str = "", resume: bool = False, extra: str = ""):
-    files = run.remote(name, epochs, limit, images, resume, extra)
+         data: str = "cifar10", images: str = "", resume: bool = False, extra: str = ""):
+    files = run.remote(name, epochs, limit, data, images, resume, extra)
     out = Path("modal_runs") / name
     out.mkdir(parents=True, exist_ok=True)
     for filename, content in files.items():

@@ -1,4 +1,4 @@
-"""Image loading: CIFAR-10, or your own folder of images.
+"""Image loading: CIFAR-10, Imagenette, or your own folder of images.
 
 Accepted folder layouts:
   images/cat/1.jpg, images/dog/2.jpg      one subfolder per class (10% held out)
@@ -70,13 +70,21 @@ def load(data, img_size, limit=0):
     class_names is empty when the images carry no usable labels.
     """
     aug, plain = make_transform(img_size, True), make_transform(img_size, False)
-    if data == "cifar10":
+    if data in ("cifar10", "imagenette"):
         root = Path(os.environ.get("JEPA_DATASETS",
                                    Path(__file__).parent / "datasets"))
+    if data == "cifar10":
         train_aug = datasets.CIFAR10(root, train=True, transform=aug, download=True)
         train = datasets.CIFAR10(root, train=True, transform=plain)
         test = datasets.CIFAR10(root, train=False, transform=plain)
         classes = train.classes
+    elif data == "imagenette":
+        def split(name, transform):
+            return datasets.Imagenette(root, name, size="160px", download=True,
+                                       transform=transform)
+        train_aug, train = split("train", aug), split("train", plain)
+        test = split("val", plain)
+        classes = [names[0] for names in train.classes]
     else:
         root = Path(data).expanduser()
         if not root.is_dir():
